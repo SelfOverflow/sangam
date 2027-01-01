@@ -1,16 +1,17 @@
-export interface HealthResponse {
-  status: "ok";
-}
+import { z } from "zod";
 
-export interface ErrorResponse {
-  error: string;
-}
+export const HealthResponseSchema = z.object({
+  status: z.literal("ok"),
+});
+
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export const ErrorResponseSchema = z.object({
+  error: z.string(),
+});
+
+export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
 
 export function isHealthResponse(value: unknown): value is HealthResponse {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "status" in value &&
-    (value as { status: unknown }).status === "ok"
-  );
+  return HealthResponseSchema.safeParse(value).success;
 }
