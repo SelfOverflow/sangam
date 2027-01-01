@@ -23,6 +23,10 @@
       "dependsOn": ["build"],
       "cache": false,
       "persistent": true
+    },
+    "//#test:adversarial": {
+      "dependsOn": ["@sangam/shared#build"],
+      "inputs": ["tests/adversarial/**", "packages/shared/src/**"]
     }
   }
 }

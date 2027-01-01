@@ -11,9 +11,17 @@ const YOUTUBE_HOSTS = new Set([
 const SHORT_HOST = "youtu.be";
 const ALLOWED_PATH_PREFIXES = new Set(["shorts", "embed", "live"]);
 
+export function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
 export function extractYouTubeVideoId(rawUrl: string): string | null {
   const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
+  if (!trimmed || hasControlChars(trimmed)) return null;
 
   let url: URL;
   try {
@@ -23,7 +31,8 @@ export function extractYouTubeVideoId(rawUrl: string): string | null {
   }
 
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  if (url.username || url.password) return null;
+  if (url.port !== "" || url.username || url.password) return null;
+  if (url.pathname.includes("//")) return null;
 
   const host = url.hostname.toLowerCase();
   const segments = url.pathname.split("/").filter(Boolean);

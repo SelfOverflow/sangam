@@ -34,5 +34,9 @@ export function computePlaybackPosition(
       ? base + Math.max(0, serverNowMs - updatedAtMs) / 1000
       : base;
 
+  if (!Number.isFinite(raw)) {
+    throw new RangeError("Computed playback position overflowed");
+  }
+
   return durationSec !== undefined ? Math.min(raw, durationSec) : raw;
 }

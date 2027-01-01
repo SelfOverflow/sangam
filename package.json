@@ -15,7 +15,8 @@
     "start": "turbo run start",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
-    "test": "turbo run test",
+    "test": "turbo run test //#test:adversarial",
+    "test:adversarial": "vitest run tests/adversarial",
     "format": "prettier --write --no-error-on-unmatched-pattern \"apps/**/*.{ts,tsx,js,json,html}\" \"packages/**/*.{ts,tsx,js,json,html}\" package.json turbo.json tsconfig.base.json eslint.config.js .prettierrc.json",
     "format:check": "prettier --check --no-error-on-unmatched-pattern \"apps/**/*.{ts,tsx,js,json,html}\" \"packages/**/*.{ts,tsx,js,json,html}\" package.json turbo.json tsconfig.base.json eslint.config.js .prettierrc.json"
   },
