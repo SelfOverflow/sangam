@@ -1,9 +1,11 @@
-import type { AddressInfo } from "node:net";
+import { EventEmitter } from "node:events";
 import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import express from "express";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp, errorHandler } from "./app";
 import { parseConfig } from "./config";
+import { attachGracefulShutdown } from "./server";
 
 describe("parseConfig", () => {
   it("returns defaults when env vars are unset or empty", () => {
@@ -169,5 +171,33 @@ describe("createApp", () => {
     expect(body).toEqual({ error: "Internal Server Error" });
     expect(JSON.stringify(body)).not.toContain("sensitive internal detail");
     expect(body).not.toHaveProperty("stack");
+  });
+});
+
+describe("attachGracefulShutdown", () => {
+  it("closes the server and calls exit(0) once across repeated signals", async () => {
+    const { server } = await startTestServer(
+      createApp({
+        nodeEnv: "test",
+        port: 0,
+        corsOrigins: ["http://localhost:5173"],
+      }),
+    );
+
+    const exitCodes: number[] = [];
+    const done = new Promise<void>((resolve) => {
+      const target = new EventEmitter();
+      const exit = vi.fn((code: number) => {
+        exitCodes.push(code);
+        resolve();
+      });
+      attachGracefulShutdown(server, exit, target);
+      target.emit("SIGTERM");
+      target.emit("SIGINT");
+    });
+
+    await done;
+    expect(exitCodes).toEqual([0]);
+    expect(server.listening).toBe(false);
   });
 });
