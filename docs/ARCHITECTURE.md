@@ -37,7 +37,8 @@ sangam/
 ├── infra/                   # Terraform configs (ap-south-1)
 ├── tests/e2e/               # Playwright smoke tests
 ├── .github/workflows/       # ci.yml & deploy.yml
-├── architecture.md          # This document
+├── docs/
+│   └── ARCHITECTURE.md      # This document
 └── package.json             # Workspace root
 ```
 

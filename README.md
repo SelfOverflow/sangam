@@ -2,18 +2,18 @@
 
 Real-time collaborative YouTube video player.
 
-Milestone 1 sets up the TypeScript monorepo using npm workspaces and Turborepo, with a React + Vite frontend (`apps/web`), an Express.js API (`apps/api`), and a shared types package (`packages/shared`).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the target AWS serverless architecture, schema, security rules, and engineering workflow.
 
 ## Workspace Layout
 
-- `apps/web`: React + Vite frontend that checks `GET /health` on the API and displays connection status.
-- `apps/api`: Express.js API exposing `GET /health` with startup env validation, CORS allowlist, JSON `404`/`500` errors, and graceful `SIGINT`/`SIGTERM` shutdown.
-- `packages/shared`: Shared `HealthResponse`, `ErrorResponse`, and `isHealthResponse` exports.
-- `infra/`: Reserved placeholder for future deployment files.
+- `apps/web`: React + TypeScript + Vite frontend that calls `GET /health` and displays connection status.
+- `apps/api`: AWS Lambda handlers (`src/http/health.ts`) targeting `nodejs24.x`, bundled with `esbuild` to `dist/http/health.cjs`, plus a `pino` logger (`src/logger.ts`) that redacts sensitive fields.
+- `packages/shared`: Pure TypeScript + Zod contracts (`HealthResponseSchema`, `ErrorResponseSchema`, `isHealthResponse`).
+- `infra/`: Reserved placeholder for future Terraform configs (`ap-south-1`).
 
 ## Prerequisites
 
-- Node.js `>=20` (developed with Node `v26.13.0`).
+- Node.js `>=24` (matches Lambda `nodejs24.x`; `@types/node` is pinned to `^24.19.5`).
 - npm `11.20.0`.
 
 ## Setup
@@ -24,30 +24,29 @@ Install dependencies from the repository root:
 npm install
 ```
 
-Review [env.example](env.example) for supported environment variables:
+Environment variables currently read by the code:
 
-| Variable | Default | Description |
+| Variable | Default | Used by |
 | --- | --- | --- |
-| `NODE_ENV` | `development` | Environment mode (`production` forbids wildcard `*` CORS origins). |
-| `PORT` | `3001` | API server port (`1`–`65535`). |
-| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated list of allowed `http:`/`https:` origins. |
-| `VITE_API_URL` | `http://localhost:3001` | Base URL the web app calls for `GET /health`. |
+| `VITE_API_URL` | `http://localhost:3001` | `apps/web` base URL for `GET /health`. |
+| `LOG_LEVEL` | `info` | `apps/api/src/logger.ts` (`pino` log level). |
 
-Do not commit local `.env` files or secrets. The API reads `process.env` directly and does not load `.env` automatically; export variables in your shell or pass `--env-file=.env` when starting Node.
+Do not commit local `.env` files or secrets. Note: [env.example](env.example) still lists `PORT` and `CORS_ORIGINS` from the earlier Express scaffold; remove or update those when adding API Gateway configuration.
 
 ## Development
 
-Start all workspaces together from the repository root:
+Run all active watchers together from the repository root:
 
 ```bash
 npm run dev
 ```
 
-Turborepo builds `packages/shared` first, then starts all three watchers together:
+Turborepo builds `packages/shared` first, then starts:
 
 - `packages/shared`: watches `src/` with `tsc --watch --preserveWatchOutput`.
-- `apps/api`: watches `src/server.ts` with `tsx`.
 - `apps/web`: starts the Vite dev server (default `http://localhost:5173`).
+
+`apps/api` contains AWS Lambda handlers rather than a persistent HTTP server, so it is built and tested rather than started in `npm run dev`. Until an API Gateway endpoint or local Lambda runner is configured, `apps/web` will show `API unreachable` unless `VITE_API_URL` points at a live endpoint.
 
 ## Scripts
 
@@ -55,50 +54,43 @@ Run these commands from the repository root:
 
 | Command | Action |
 | --- | --- |
-| `npm run dev` | Build `packages/shared`, then run `shared`, `api`, and `web` watchers together via Turborepo. |
-| `npm run build` | Build `packages/shared`, `apps/api` (`dist/server.js`), and `apps/web` (`dist/`). |
-| `npm start` | Build all workspaces, then run the compiled API and web preview (`http://localhost:5173`) together via Turborepo. |
+| `npm run dev` | Build `packages/shared`, then watch `packages/shared` and `apps/web` via Turborepo. |
+| `npm run build` | Build `packages/shared`, `apps/api` (`dist/http/health.cjs` targeting `node24`), and `apps/web` (`dist/`). |
+| `npm start` | Build all workspaces, then serve `apps/web` locally with `vite preview --port 5173 --strictPort`. |
 | `npm run typecheck` | Run strict `tsc --noEmit` across all workspaces. |
 | `npm run lint` | Run ESLint across workspace `src/` directories. |
 | `npm run test` | Run Vitest suites across all workspaces. |
 | `npm run format` | Format code and config files with Prettier (skips `.md`, `.harness/**`, and `package-lock.json`). |
 | `npm run format:check` | Check Prettier formatting on code and config files. |
 
-## Production Build and Start
+## Smoke-Testing the Bundled Lambda Handler
 
-Build and run both `apps/api` and `apps/web` together:
-
-```bash
-npm start
-```
-
-Or run the compiled API alone after building:
+Build and invoke the bundled `GET /health` Lambda artifact directly with Node:
 
 ```bash
 npm run build
-npm run start --workspace=@sangam/api
+node -e "require('./apps/api/dist/http/health.cjs').handler().then(console.log)"
 ```
 
-Note: `npm start` runs `vite preview --port 5173 --strictPort` so the default `CORS_ORIGINS=http://localhost:5173` matches. `vite preview` is a local preview server, not a production static file server.
+Expected output:
 
-Check the API health endpoint:
-
-```bash
-curl http://localhost:3001/health
+```js
+{
+  statusCode: 200,
+  headers: {
+    'content-type': 'application/json',
+    'x-content-type-options': 'nosniff'
+  },
+  body: '{"status":"ok"}'
+}
 ```
 
-Expected response:
+## Root Config Lint
 
-```json
-{ "status": "ok" }
-```
-
-## Checks and Root Config Lint
-
-Run ESLint on the root config file directly if you edit it:
+Run ESLint directly on the root config file if you edit it:
 
 ```bash
 npx eslint eslint.config.js
 ```
 
-Note: `apps/api` uses extensionless relative imports compiled with `esbuild` (`moduleResolution: "bundler"`). `packages/shared` compiles with `tsc` (`NodeNext`) so it emits declaration files alongside JavaScript.
+Note: `apps/api` uses extensionless relative imports bundled with `esbuild` (`moduleResolution: "bundler"`). `packages/shared` compiles with `tsc` (`NodeNext`) to emit declaration files alongside JavaScript.
