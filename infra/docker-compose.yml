@@ -1,0 +1,27 @@
+services:
+  floci:
+    image: floci/floci:latest
+    ports:
+      - "4566:4566"
+    environment:
+      FLOCI_HOSTNAME: localhost
+      FLOCI_SERVICES_APIGATEWAYV2_ENABLED: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - floci-data:/app/data
+
+  web:
+    image: node:24-alpine
+    working_dir: /workspace
+    command: npm run dev --workspace=@sangam/web -- --host
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:4566}
+    volumes:
+      - ..:/workspace
+    depends_on:
+      - floci
+
+volumes:
+  floci-data:
