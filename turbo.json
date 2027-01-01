@@ -25,8 +25,18 @@
       "persistent": true
     },
     "//#test:adversarial": {
-      "dependsOn": ["@sangam/shared#build"],
-      "inputs": ["tests/adversarial/**", "packages/shared/src/**"]
+      "dependsOn": [
+        "@sangam/shared#build",
+        "@sangam/api#build",
+        "@sangam/web#build"
+      ],
+      "inputs": [
+        "tests/adversarial/**",
+        "packages/shared/src/**",
+        "apps/**",
+        "!apps/*/dist/**",
+        "!apps/*/node_modules/**"
+      ]
     }
   }
 }
