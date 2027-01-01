@@ -11,7 +11,7 @@ services:
       - floci-data:/app/data
 
   web:
-    image: node:24-alpine
+    image: node:24-slim
     working_dir: /workspace
     command: npm run dev --workspace=@sangam/web -- --host
     ports:
