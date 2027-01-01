@@ -4,7 +4,6 @@ import { pathToFileURL } from "node:url";
 import { createApp } from "./app";
 import { parseConfig } from "./config";
 
-// shortcut: dev mode builds packages/shared once before watching apps, switch to tsc --watch when shared types change frequently
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 export function attachGracefulShutdown(
