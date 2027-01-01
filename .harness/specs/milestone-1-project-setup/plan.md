@@ -99,8 +99,8 @@ status: approved
 
 - **Red**: Confirm `npm run build --workspace=@sangam/api` fails because the workspace is missing.
 - **Green**:
-  - Create `apps/api/tsconfig.json` extending `../../tsconfig.base.json` with `outDir: "dist"`, `rootDir: "src"`, `module: "NodeNext"`, and `moduleResolution: "NodeNext"`.
-  - Create `apps/api/package.json` (`"name": "@sangam/api"`, `"type": "module"`, deps: `@sangam/shared`, `cors`, `express`; devDeps: `@types/cors`, `@types/express`, `@types/node`, `tsx`, `vitest`; scripts: `dev`, `build`, `start`, `typecheck`, `lint`, `test`).
+  - Create `apps/api/tsconfig.json` extending `../../tsconfig.base.json` with `noEmit: true`, `module: "ESNext"`, and `moduleResolution: "bundler"` (with `@types/node` so `tsc --noEmit` typechecks all API files).
+  - Create `apps/api/package.json` (`"name": "@sangam/api"`, `"type": "module"`, deps: `@sangam/shared`, `cors`, `express`; devDeps: `@types/cors`, `@types/express`, `@types/node`, `esbuild`, `tsx`, `vitest`; scripts: `dev`, `build` via `esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js`, `start`, `typecheck` via `tsc --noEmit`, `lint`, `test`).
   - Run `npm install`.
 - **Refactor**: None.
 - **Checks**: `npm run build && npm run typecheck && npm run lint && npm run test && npm run format:check` pass (now runs `parseConfig` tests through Turbo).
@@ -115,7 +115,7 @@ status: approved
   - Unknown route returns `404` `{ error: 'Not Found' }` with no `stack` field.
   - Error-throwing route returns `500` `{ error: 'Internal Server Error' }` with no `stack` field.
   Run `npm run test --workspace=@sangam/api` and verify failure.
-- **Green**: Create `apps/api/src/app.ts` exporting `createApp(config: AppConfig)` with `x-powered-by` disabled, CORS allowlist, `GET /health`, JSON `404` handler, and JSON `500` error handler. Use `.js` relative import for `./config.js`.
+- **Green**: Create `apps/api/src/app.ts` exporting `createApp(config: AppConfig)` with `x-powered-by` disabled, CORS allowlist, `GET /health`, JSON `404` handler, and JSON `500` error handler. Use extensionless relative import for `./config`.
 - **Refactor**: Ensure no headers, tokens, or stack traces are logged or returned.
 - **Checks**: `npm run build && npm run typecheck && npm run lint && npm run test && npm run format:check` pass.
 

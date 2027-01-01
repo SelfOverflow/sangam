@@ -45,7 +45,8 @@ apps/api  ──┘
 ```
 
 All packages use strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`) extending `tsconfig.base.json`.
-`packages/shared` and `apps/api` use `"type": "module"` with `module: "NodeNext"` and `moduleResolution: "NodeNext"`, so relative imports inside `apps/api/src` use `.js` extensions.
+`packages/shared` uses `"type": "module"` with `module: "NodeNext"` and `moduleResolution: "NodeNext"`.
+`apps/api` uses `"type": "module"` with `module: "ESNext"`, `moduleResolution: "bundler"`, and `esbuild` to bundle `dist/server.js` so source files use extensionless relative imports.
 `apps/web` uses Vite with `module: "ESNext"` and `moduleResolution: "bundler"`.
 `engines.node` is set to `>=20` to stay compatible with LTS and the local `v26.13.0` runtime.
 
