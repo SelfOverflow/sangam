@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
+import express from "express";
+import { afterEach, describe, expect, it } from "vitest";
+import { createApp, errorHandler } from "./app";
 import { parseConfig } from "./config";
 
 describe("parseConfig", () => {
@@ -59,5 +63,111 @@ describe("parseConfig", () => {
     expect(
       parseConfig({ NODE_ENV: "development", CORS_ORIGINS: "*" }).corsOrigins,
     ).toEqual(["*"]);
+  });
+});
+
+async function startTestServer(app: express.Express): Promise<{
+  server: Server;
+  baseUrl: string;
+}> {
+  return new Promise((resolve) => {
+    const server = app.listen(0, "127.0.0.1", () => {
+      const address = server.address() as AddressInfo;
+      resolve({ server, baseUrl: `http://127.0.0.1:${address.port}` });
+    });
+  });
+}
+
+describe("createApp", () => {
+  const servers: Server[] = [];
+
+  afterEach(async () => {
+    await Promise.all(
+      servers
+        .splice(0)
+        .map(
+          (server) =>
+            new Promise<void>((resolve, reject) =>
+              server.close((err) => (err ? reject(err) : resolve())),
+            ),
+        ),
+    );
+  });
+
+  it("returns 200 ok on GET /health and disables x-powered-by", async () => {
+    const { server, baseUrl } = await startTestServer(
+      createApp({
+        nodeEnv: "test",
+        port: 0,
+        corsOrigins: ["http://localhost:5173"],
+      }),
+    );
+    servers.push(server);
+
+    const res = await fetch(`${baseUrl}/health`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-powered-by")).toBeNull();
+    expect(await res.json()).toEqual({ status: "ok" });
+  });
+
+  it("applies CORS allowlist for allowed, disallowed, and missing Origin", async () => {
+    const { server, baseUrl } = await startTestServer(
+      createApp({
+        nodeEnv: "production",
+        port: 0,
+        corsOrigins: ["https://app.example.com"],
+      }),
+    );
+    servers.push(server);
+
+    const allowed = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: "https://app.example.com" },
+    });
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.get("access-control-allow-origin")).toBe(
+      "https://app.example.com",
+    );
+
+    const disallowed = await fetch(`${baseUrl}/health`, {
+      headers: { Origin: "https://evil.example.com" },
+    });
+    expect(disallowed.headers.get("access-control-allow-origin")).toBeNull();
+
+    const noOrigin = await fetch(`${baseUrl}/health`);
+    expect(noOrigin.status).toBe(200);
+  });
+
+  it("returns structured JSON 404 without stack trace on unknown routes", async () => {
+    const { server, baseUrl } = await startTestServer(
+      createApp({
+        nodeEnv: "test",
+        port: 0,
+        corsOrigins: ["http://localhost:5173"],
+      }),
+    );
+    servers.push(server);
+
+    const res = await fetch(`${baseUrl}/does-not-exist`);
+    expect(res.status).toBe(404);
+    const body = await res.json();
+    expect(body).toEqual({ error: "Not Found" });
+    expect(body).not.toHaveProperty("stack");
+  });
+
+  it("returns structured JSON 500 without leaking error details or stack", async () => {
+    const app = express();
+    app.get("/boom", () => {
+      throw new Error("sensitive internal detail");
+    });
+    app.use(errorHandler);
+    const { server, baseUrl } = await startTestServer(app);
+    servers.push(server);
+
+    const res = await fetch(`${baseUrl}/boom`);
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body).toEqual({ error: "Internal Server Error" });
+    expect(JSON.stringify(body)).not.toContain("sensitive internal detail");
+    expect(body).not.toHaveProperty("stack");
   });
 });
