@@ -9,7 +9,7 @@ import { verifyRequestAuth } from "../auth";
 import { ddb, handleError, jsonResponse, TABLE_NAME } from "../db";
 
 const INVITE_TTL_SECONDS = 604_800;
-const HASH_PATTERN = /^[0-9a-f]{64}$/;
+const HASH_PATTERN = /^[0-9a-f]{64}$/i;
 
 export async function handler(
   event: APIGatewayProxyEventV2,
@@ -39,10 +39,13 @@ export async function handler(
 
     const rawPrevHash = channelResult.Item.activeInviteHash;
     const hasPrevHash = rawPrevHash !== undefined;
-    const prevHash =
-      typeof rawPrevHash === "string" && HASH_PATTERN.test(rawPrevHash)
-        ? rawPrevHash
-        : null;
+    if (
+      hasPrevHash &&
+      (typeof rawPrevHash !== "string" || !HASH_PATTERN.test(rawPrevHash))
+    ) {
+      throw new Error("Invalid activeInviteHash");
+    }
+    const prevHash = hasPrevHash ? (rawPrevHash as string).toLowerCase() : null;
 
     let revokePrev = false;
     if (prevHash) {

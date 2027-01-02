@@ -77,8 +77,8 @@ variable "auth0_issuer_url" {
   type        = string
 
   validation {
-    condition     = can(regex("^https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$", var.auth0_issuer_url))
-    error_message = "auth0_issuer_url must be a valid https:// URL without userinfo, query, or fragment."
+    condition     = can(regex("^https://[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(/([A-Za-z0-9_~-][A-Za-z0-9._~-]*|\\.[A-Za-z0-9_~-][A-Za-z0-9._~-]*|\\.\\.[A-Za-z0-9._~-]+))*/?$", var.auth0_issuer_url))
+    error_message = "auth0_issuer_url must be a valid https:// URL without userinfo, query, fragment, or dot segments."
   }
 }
 
@@ -99,7 +99,7 @@ variable "extra_cors_origins" {
 
   validation {
     condition = alltrue([
-      for origin in var.extra_cors_origins : can(regex("^(https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)$", origin))
+      for origin in var.extra_cors_origins : can(regex("^(https://[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*|http://(localhost|127\\.0\\.0\\.1))(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$", origin))
     ])
     error_message = "Each CORS origin must be an exact https:// origin (or http://localhost) without userinfo, path, query, or wildcard."
   }

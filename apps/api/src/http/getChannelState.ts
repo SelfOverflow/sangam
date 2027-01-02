@@ -13,7 +13,12 @@ import type {
 import { verifyRequestAuth } from "../auth";
 import { ddb, handleError, jsonResponse, TABLE_NAME } from "../db";
 
-function toChannelMeta(item: Record<string, unknown>) {
+const MAX_QUEUE_PAGES = 10;
+
+function toChannelMeta(
+  item: Record<string, unknown>,
+  expectedChannelId: string,
+) {
   const channel = ChannelMetaSchema.parse({
     channelId: item.channelId,
     creatorId: item.creatorId,
@@ -25,6 +30,9 @@ function toChannelMeta(item: Record<string, unknown>) {
     positionSec: item.positionSec,
     updatedAtMs: item.updatedAtMs,
   });
+  if (channel.channelId !== expectedChannelId) {
+    throw new Error("Channel ID mismatch");
+  }
   if (channel.state === "PLAYING" && channel.videoId === null) {
     throw new Error("Invalid channel state");
   }
@@ -74,10 +82,16 @@ export async function handler(
       }
     }
 
-    const channel = toChannelMeta(metaResult.Item);
+    const channel = toChannelMeta(metaResult.Item, idParsed.data);
     const items: Record<string, unknown>[] = [];
+    const seenKeys = new Set<string>();
     let lastKey: Record<string, unknown> | undefined;
+    let pages = 0;
     do {
+      if (pages >= MAX_QUEUE_PAGES) {
+        throw new Error("Queue pagination limit exceeded");
+      }
+      pages += 1;
       const queueResult = await ddb.send(
         new QueryCommand({
           TableName: TABLE_NAME,
@@ -91,6 +105,13 @@ export async function handler(
       );
       if (queueResult.Items) items.push(...queueResult.Items);
       lastKey = queueResult.LastEvaluatedKey;
+      if (lastKey) {
+        const cursor = JSON.stringify(lastKey);
+        if (seenKeys.has(cursor)) {
+          throw new Error("Queue pagination cursor repeated");
+        }
+        seenKeys.add(cursor);
+      }
     } while (lastKey);
 
     const queue = items

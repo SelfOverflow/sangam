@@ -42,8 +42,9 @@ function getDefaultVerifier(): JwtVerifierFn {
     parsedIssuer.protocol !== "https:" ||
     parsedIssuer.username ||
     parsedIssuer.password ||
-    parsedIssuer.search ||
-    parsedIssuer.hash
+    issuer.includes("?") ||
+    issuer.includes("#") ||
+    /(^|\/)\.{1,2}(\/|$)/.test(issuer.slice("https://".length))
   ) {
     throw new AuthConfigError("AUTH0_ISSUER_URL must be a valid https URL");
   }
@@ -68,6 +69,21 @@ export function hashSubToUserId(sub: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
+function hasUnsafeSubChars(sub: string): boolean {
+  for (let i = 0; i < sub.length; i += 1) {
+    const code = sub.charCodeAt(i);
+    if (
+      code <= 0x1f ||
+      code === 0x7f ||
+      (code >= 0x200b && code <= 0x200f) ||
+      code === 0xfeff
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function extractBearerToken(
   headers?: Record<string, string | undefined>,
 ): string | null {
@@ -80,7 +96,7 @@ export function extractBearerToken(
   const value = matches[0]?.[1];
   if (typeof value !== "string" || !value) return null;
 
-  const match = /^bearer ([!-~]+)$/i.exec(value.trim());
+  const match = /^ *bearer ([!-~]+) *$/i.exec(value);
   return match?.[1] ?? null;
 }
 
@@ -100,7 +116,11 @@ export async function verifyRequestAuth(
     throw new AuthError();
   }
 
-  if (typeof payload.sub !== "string" || payload.sub.trim().length === 0) {
+  if (
+    typeof payload.sub !== "string" ||
+    payload.sub.trim().length === 0 ||
+    hasUnsafeSubChars(payload.sub)
+  ) {
     throw new AuthError();
   }
 
