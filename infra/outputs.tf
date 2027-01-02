@@ -32,3 +32,13 @@ output "budget_name" {
   description = "Name of the monthly AWS Budget."
   value       = aws_budgets_budget.monthly.name
 }
+
+output "http_api_id" {
+  description = "ID of the API Gateway HTTP API."
+  value       = aws_apigatewayv2_api.http.id
+}
+
+output "http_api_endpoint" {
+  description = "Base invoke URL of the API Gateway HTTP API."
+  value       = aws_apigatewayv2_api.http.api_endpoint
+}
