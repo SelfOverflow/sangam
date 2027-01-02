@@ -84,6 +84,8 @@ function hasUnsafeSubChars(sub: string): boolean {
   return false;
 }
 
+export const JWT_TOKEN_PATTERN = /^[!-~]{1,8192}$/;
+
 export function extractBearerToken(
   headers?: Record<string, string | undefined>,
 ): string | null {
@@ -97,13 +99,17 @@ export function extractBearerToken(
   if (typeof value !== "string" || !value) return null;
 
   const match = /^ *bearer ([!-~]+) *$/i.exec(value);
-  return match?.[1] ?? null;
+  const token = match?.[1];
+  return token && JWT_TOKEN_PATTERN.test(token) ? token : null;
 }
 
 export async function verifyJwtToken(
   token: string,
   verifyToken?: JwtVerifierFn,
 ): Promise<{ userId: string }> {
+  if (typeof token !== "string" || !JWT_TOKEN_PATTERN.test(token)) {
+    throw new AuthError();
+  }
   const verifier = verifyToken ?? getDefaultVerifier();
 
   let payload: { sub?: unknown };

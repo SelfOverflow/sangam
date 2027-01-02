@@ -34,27 +34,44 @@ export async function handler(
       throw new Error("Invalid channelId in connection lookup");
     }
 
-    await ddb.send(
-      new TransactWriteCommand({
-        TransactItems: [
-          {
-            Delete: {
-              TableName: TABLE_NAME,
-              Key: lookupKey,
-            },
-          },
-          {
-            Delete: {
-              TableName: TABLE_NAME,
-              Key: {
-                PK: `CHAN#${channelIdParsed.data}`,
-                SK: `CONN#${connectionId}`,
+    try {
+      await ddb.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Delete: {
+                TableName: TABLE_NAME,
+                Key: lookupKey,
               },
             },
-          },
-        ],
-      }),
-    );
+            {
+              Delete: {
+                TableName: TABLE_NAME,
+                Key: {
+                  PK: `CHAN#${channelIdParsed.data}`,
+                  SK: `CONN#${connectionId}`,
+                },
+              },
+            },
+          ],
+        }),
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === "TransactionCanceledException") {
+        const reasons = (
+          err as { CancellationReasons?: Array<{ Code?: string }> }
+        ).CancellationReasons;
+        const nonNone = reasons?.filter((r) => r.Code && r.Code !== "None");
+        if (
+          nonNone &&
+          nonNone.length > 0 &&
+          nonNone.every((r) => r.Code === "TransactionConflict")
+        ) {
+          return jsonResponse(200, { disconnected: true });
+        }
+      }
+      throw err;
+    }
 
     return jsonResponse(200, { disconnected: true });
   } catch (err) {

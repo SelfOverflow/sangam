@@ -22,8 +22,16 @@ for (const group of handlerGroups) {
 
   const distDir = path.join(apiDir, "dist", group);
   const entries = fs
-    .readdirSync(srcDir)
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+    .readdirSync(srcDir, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        entry.name.endsWith(".ts") &&
+        !entry.name.endsWith(".test.ts") &&
+        !entry.name.endsWith(".spec.ts") &&
+        !entry.name.endsWith(".d.ts"),
+    )
+    .map((entry) => entry.name)
     .sort();
 
   if (entries.length === 0) {

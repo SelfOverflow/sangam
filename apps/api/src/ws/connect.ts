@@ -2,40 +2,57 @@ import { createHash } from "node:crypto";
 import { GetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { IdSchema, type Role, RoleSchema } from "@sangam/shared";
 import type { APIGatewayProxyStructuredResultV2 } from "aws-lambda";
-import { verifyJwtToken } from "../auth";
+import { JWT_TOKEN_PATTERN, verifyJwtToken } from "../auth";
 import { ddb, handleError, jsonResponse, TABLE_NAME } from "../db";
 
 const WS_SUBPROTOCOL = "sangam";
 const CONN_TTL_SECONDS = 86_400;
 const CONNECTION_ID_PATTERN = /^[A-Za-z0-9+/=_-]{1,128}$/;
 const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,256}$/;
-const JWT_CHAR_PATTERN = /^[!-~]+$/;
 const SECRET_QUERY_KEYS = new Set([
   "token",
+  "access_token",
+  "id_token",
   "jwt",
   "auth",
   "authorization",
+  "bearer",
   "invitetoken",
+  "invite_token",
+  "x-api-key",
 ]);
 
 export interface WsConnectEvent {
   requestContext?: { connectionId?: string };
   headers?: Record<string, string | undefined>;
+  multiValueHeaders?: Record<string, string[] | undefined>;
   queryStringParameters?: Record<string, string | undefined>;
+  multiValueQueryStringParameters?: Record<string, string[] | undefined>;
 }
 
 function hasSecretQueryParam(
   query?: Record<string, string | undefined>,
+  multiQuery?: Record<string, string[] | undefined>,
 ): boolean {
-  if (!query) return false;
-  return Object.keys(query).some((key) =>
-    SECRET_QUERY_KEYS.has(key.toLowerCase()),
-  );
+  const hasSecret = (obj?: Record<string, unknown>) =>
+    obj !== undefined &&
+    Object.keys(obj).some((key) =>
+      SECRET_QUERY_KEYS.has(key.trim().toLowerCase()),
+    );
+  return hasSecret(query) || hasSecret(multiQuery);
 }
 
 function parseWsProtocols(
   headers?: Record<string, string | undefined>,
+  multiHeaders?: Record<string, string[] | undefined>,
 ): { jwt: string; inviteToken: string | null } | null {
+  if (multiHeaders) {
+    const mvValues = Object.entries(multiHeaders)
+      .filter(([key]) => key.toLowerCase() === "sec-websocket-protocol")
+      .flatMap(([, values]) => (Array.isArray(values) ? values : []));
+    if (mvValues.length > 1) return null;
+  }
+
   if (!headers) return null;
   const matches = Object.entries(headers).filter(
     ([key]) => key.toLowerCase() === "sec-websocket-protocol",
@@ -51,7 +68,7 @@ function parseWsProtocols(
   if (parts.length !== 2 && parts.length !== 3) return null;
 
   const [protocol, jwt, invitePart] = parts;
-  if (protocol !== WS_SUBPROTOCOL || !jwt || !JWT_CHAR_PATTERN.test(jwt)) {
+  if (protocol !== WS_SUBPROTOCOL || !jwt || !JWT_TOKEN_PATTERN.test(jwt)) {
     return null;
   }
 
@@ -73,7 +90,12 @@ export async function handler(
   event: WsConnectEvent,
 ): Promise<APIGatewayProxyStructuredResultV2> {
   try {
-    if (hasSecretQueryParam(event.queryStringParameters)) {
+    if (
+      hasSecretQueryParam(
+        event.queryStringParameters,
+        event.multiValueQueryStringParameters,
+      )
+    ) {
       return jsonResponse(401, { error: "Unauthorized" });
     }
 
@@ -93,7 +115,7 @@ export async function handler(
     }
     const channelId = channelIdParsed.data;
 
-    const protocols = parseWsProtocols(event.headers);
+    const protocols = parseWsProtocols(event.headers, event.multiValueHeaders);
     if (!protocols) return jsonResponse(401, { error: "Unauthorized" });
 
     const { userId } = await verifyJwtToken(protocols.jwt);
@@ -138,8 +160,8 @@ export async function handler(
           !invite ||
           invite.channelId !== channelId ||
           invite.isActive !== true ||
-          typeof invite.expiresAt !== "number" ||
-          invite.expiresAt <= nowSec
+          !Number.isSafeInteger(invite.expiresAt) ||
+          (invite.expiresAt as number) <= nowSec
         ) {
           return jsonResponse(403, { error: "Forbidden" });
         }
@@ -208,6 +230,13 @@ export async function handler(
             },
           ]
         : []),
+      {
+        ConditionCheck: {
+          TableName: TABLE_NAME,
+          Key: channelKey,
+          ConditionExpression: "attribute_exists(PK)",
+        },
+      },
     ];
 
     try {

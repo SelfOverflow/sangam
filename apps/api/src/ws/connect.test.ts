@@ -120,7 +120,7 @@ describe("$connect handler", () => {
     const items =
       ddbMock.commandCalls(TransactWriteCommand)[0]?.args[0].input
         .TransactItems ?? [];
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(items[0]?.Put?.Item).toEqual({
       PK: "CHAN#ch-1",
       SK: "CONN#conn-abc123=",
@@ -158,7 +158,7 @@ describe("$connect handler", () => {
     const items =
       ddbMock.commandCalls(TransactWriteCommand)[0]?.args[0].input
         .TransactItems ?? [];
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(items[0]?.Put?.Item?.role).toBe("MOD");
   });
 
@@ -201,7 +201,7 @@ describe("$connect handler", () => {
     const items =
       ddbMock.commandCalls(TransactWriteCommand)[0]?.args[0].input
         .TransactItems ?? [];
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     expect(items[2]?.ConditionCheck?.Key).toEqual({
       PK: `INVITE#${INVITE_HASH}`,
       SK: "META",
