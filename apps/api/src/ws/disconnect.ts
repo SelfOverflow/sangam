@@ -59,13 +59,13 @@ export async function handler(
     } catch (err) {
       if (err instanceof Error && err.name === "TransactionCanceledException") {
         const reasons = (
-          err as { CancellationReasons?: Array<{ Code?: string }> }
+          err as { CancellationReasons?: Array<{ Code?: string } | null> }
         ).CancellationReasons;
-        const nonNone = reasons?.filter((r) => r.Code && r.Code !== "None");
+        const nonNone = reasons?.filter((r) => r?.Code !== "None");
         if (
           nonNone &&
           nonNone.length > 0 &&
-          nonNone.every((r) => r.Code === "TransactionConflict")
+          nonNone.every((r) => r?.Code === "TransactionConflict")
         ) {
           return jsonResponse(200, { disconnected: true });
         }

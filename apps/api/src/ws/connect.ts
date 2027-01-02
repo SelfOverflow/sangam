@@ -11,15 +11,14 @@ const CONNECTION_ID_PATTERN = /^[A-Za-z0-9+/=_-]{1,128}$/;
 const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,256}$/;
 const SECRET_QUERY_KEYS = new Set([
   "token",
-  "access_token",
-  "id_token",
+  "accesstoken",
+  "idtoken",
   "jwt",
   "auth",
   "authorization",
   "bearer",
   "invitetoken",
-  "invite_token",
-  "x-api-key",
+  "xapikey",
 ]);
 
 export interface WsConnectEvent {
@@ -37,7 +36,7 @@ function hasSecretQueryParam(
   const hasSecret = (obj?: Record<string, unknown>) =>
     obj !== undefined &&
     Object.keys(obj).some((key) =>
-      SECRET_QUERY_KEYS.has(key.trim().toLowerCase()),
+      SECRET_QUERY_KEYS.has(key.trim().toLowerCase().replace(/[-_]/g, "")),
     );
   return hasSecret(query) || hasSecret(multiQuery);
 }
@@ -46,11 +45,21 @@ function parseWsProtocols(
   headers?: Record<string, string | undefined>,
   multiHeaders?: Record<string, string[] | undefined>,
 ): { jwt: string; inviteToken: string | null } | null {
+  let mvSingle: string | null = null;
   if (multiHeaders) {
-    const mvValues = Object.entries(multiHeaders)
-      .filter(([key]) => key.toLowerCase() === "sec-websocket-protocol")
-      .flatMap(([, values]) => (Array.isArray(values) ? values : []));
+    const mvEntries = Object.entries(multiHeaders).filter(
+      ([key]) => key.toLowerCase() === "sec-websocket-protocol",
+    );
+    const mvValues: string[] = [];
+    for (const [, values] of mvEntries) {
+      if (!Array.isArray(values)) return null;
+      for (const item of values) {
+        if (typeof item !== "string") return null;
+        mvValues.push(item);
+      }
+    }
     if (mvValues.length > 1) return null;
+    if (mvValues.length === 1) mvSingle = mvValues[0] ?? null;
   }
 
   if (!headers) return null;
@@ -61,6 +70,7 @@ function parseWsProtocols(
 
   const raw = matches[0]?.[1];
   if (typeof raw !== "string" || raw.length === 0) return null;
+  if (mvSingle !== null && mvSingle !== raw) return null;
   if (/[\r\n\t]/.test(raw)) return null;
 
   const parts = raw.split(",").map((part) => part.replace(/^ +| +$/g, ""));
