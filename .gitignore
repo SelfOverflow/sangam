@@ -10,3 +10,4 @@ coverage/
 *.tfstate.*
 *.tfvars
 backend.hcl
+infra/.build/
