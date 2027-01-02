@@ -37,7 +37,7 @@ status: approved
   - `extractBearerToken`: case-insensitive `authorization` header, rejects missing, non-`Bearer`, empty, and whitespace-containing tokens.
   - `verifyRequestAuth`: returns `{ userId }` for valid token, throws `AuthError` (`401`) on missing header/verifier rejection/non-string `sub`, and throws `AuthConfigError` (`500`) when `AUTH0_ISSUER_URL` or `AUTH0_AUDIENCE` is unset.
   Run `npm run test --workspace=@sangam/api` and verify failure.
-- **Green**: Create `apps/api/src/auth.ts` using `node:crypto` and `aws-jwt-verify` (`JwtRsaVerifier.create`).
+- **Green**: Create `apps/api/src/auth.ts` using `node:crypto` and `aws-jwt-verify` (`JwtVerifier.create`).
 - **Refactor**: Keep error messages generic with zero token or upstream error leakage.
 - **Checks**: All root checks pass.
 

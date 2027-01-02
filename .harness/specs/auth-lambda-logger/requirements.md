@@ -19,7 +19,7 @@ Shared domain logic and strict Zod v4 schemas already live in `@sangam/shared`.
 
 1. Install `aws-jwt-verify`, `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb`, and devDependency `aws-sdk-client-mock` in `apps/api/package.json`.
 2. `apps/api/src/auth.ts`:
-   - Verify Auth0 RS256 JWTs from `Authorization: Bearer <token>` using `aws-jwt-verify` (`JwtRsaVerifier`).
+   - Verify Auth0 JWTs from `Authorization: Bearer <token>` using `aws-jwt-verify` (`JwtVerifier`).
    - Derive a deterministic UUID-shaped `userId` from `SHA-256(sub)` (stateless; no extra DynamoDB user row).
 3. Shared DynamoDB document client helper (`apps/api/src/db.ts`) supporting optional `DYNAMODB_ENDPOINT` for Floci/local testing and defaulting to `TABLE_NAME ?? "SangamTable"`.
 4. Four async Lambda HTTP API v2 handlers under `apps/api/src/http/` (matching existing `apps/api/src/http/health.ts`):

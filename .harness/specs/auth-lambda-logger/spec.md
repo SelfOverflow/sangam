@@ -58,7 +58,7 @@ export async function verifyRequestAuth(
 Rules:
 - `hashSubToUserId(sub)`: SHA-256 hex digest of `sub` formatted as `8-4-4-4-12` UUID with version nibble `5` and RFC variant nibble (`8`–`b`). Never returns or logs raw `sub`.
 - `extractBearerToken`: case-insensitive lookup of `authorization`; requires exact `Bearer <token>` format with non-empty token containing no whitespace.
-- Default verifier: reads `AUTH0_ISSUER_URL` and `AUTH0_AUDIENCE` lazily from `process.env`. Throws `AuthConfigError` if either is missing/blank. Builds `JwtRsaVerifier.create({ issuer, audience, jwksUri })` where `jwksUri` is `${issuer.replace(/\/+$/, "")}/.well-known/jwks.json`.
+- Default verifier: reads `AUTH0_ISSUER_URL` and `AUTH0_AUDIENCE` lazily from `process.env`. Throws `AuthConfigError` if either is missing/blank. Builds `JwtVerifier.create({ issuer, audience, jwksUri })` where `jwksUri` is `${issuer.replace(/\/+$/, "")}/.well-known/jwks.json`.
 - Rejects missing/malformed header, verifier errors, or non-string/empty `payload.sub` by throwing `AuthError("Unauthorized")`. Never include token fragments or upstream error details in the thrown message.
 
 ### `apps/api/src/db.ts`
