@@ -42,3 +42,13 @@ output "http_api_endpoint" {
   description = "Base invoke URL of the API Gateway HTTP API."
   value       = aws_apigatewayv2_api.http.api_endpoint
 }
+
+output "ws_api_id" {
+  description = "ID of the API Gateway WebSocket API."
+  value       = aws_apigatewayv2_api.ws.id
+}
+
+output "ws_api_endpoint" {
+  description = "Base invoke URL of the API Gateway WebSocket API."
+  value       = aws_apigatewayv2_api.ws.api_endpoint
+}
