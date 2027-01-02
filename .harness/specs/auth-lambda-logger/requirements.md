@@ -1,5 +1,5 @@
 ---
-status: approved
+status: completed
 ---
 # Requirements: Auth, HTTP Lambda handlers, and API Gateway
 
