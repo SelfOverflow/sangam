@@ -100,13 +100,10 @@ export function extractBearerToken(
   return match?.[1] ?? null;
 }
 
-export async function verifyRequestAuth(
-  event: Pick<APIGatewayProxyEventV2, "headers">,
+export async function verifyJwtToken(
+  token: string,
   verifyToken?: JwtVerifierFn,
 ): Promise<{ userId: string }> {
-  const token = extractBearerToken(event.headers);
-  if (!token) throw new AuthError();
-
   const verifier = verifyToken ?? getDefaultVerifier();
 
   let payload: { sub?: unknown };
@@ -125,4 +122,13 @@ export async function verifyRequestAuth(
   }
 
   return { userId: hashSubToUserId(payload.sub) };
+}
+
+export async function verifyRequestAuth(
+  event: Pick<APIGatewayProxyEventV2, "headers">,
+  verifyToken?: JwtVerifierFn,
+): Promise<{ userId: string }> {
+  const token = extractBearerToken(event.headers);
+  if (!token) throw new AuthError();
+  return verifyJwtToken(token, verifyToken);
 }
