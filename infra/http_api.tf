@@ -24,6 +24,11 @@ resource "aws_iam_role" "lambda_exec" {
   assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
 }
 
+resource "aws_iam_role" "health_exec" {
+  name               = "${var.project_name}-${var.environment}-health-lambda-exec"
+  assume_role_policy = data.aws_iam_policy_document.lambda_assume.json
+}
+
 resource "aws_cloudwatch_log_group" "http" {
   for_each = local.http_handlers
 
@@ -34,7 +39,7 @@ resource "aws_cloudwatch_log_group" "http" {
 data "aws_iam_policy_document" "lambda_logs" {
   statement {
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = [for group in aws_cloudwatch_log_group.http : "${group.arn}:*"]
+    resources = [for k, group in aws_cloudwatch_log_group.http : "${group.arn}:*" if k != "health"]
   }
 }
 
@@ -42,6 +47,19 @@ resource "aws_iam_role_policy" "lambda_logs" {
   name   = "${var.project_name}-${var.environment}-http-lambda-logs"
   role   = aws_iam_role.lambda_exec.id
   policy = data.aws_iam_policy_document.lambda_logs.json
+}
+
+data "aws_iam_policy_document" "health_logs" {
+  statement {
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.http["health"].arn}:*"]
+  }
+}
+
+resource "aws_iam_role_policy" "health_logs" {
+  name   = "${var.project_name}-${var.environment}-health-lambda-logs"
+  role   = aws_iam_role.health_exec.id
+  policy = data.aws_iam_policy_document.health_logs.json
 }
 
 data "aws_iam_policy_document" "lambda_dynamodb" {
@@ -66,7 +84,7 @@ resource "aws_lambda_function" "http" {
   for_each = local.http_handlers
 
   function_name    = "${var.project_name}-${var.environment}-${each.key}"
-  role             = aws_iam_role.lambda_exec.arn
+  role             = each.key == "health" ? aws_iam_role.health_exec.arn : aws_iam_role.lambda_exec.arn
   filename         = "${path.module}/../apps/api/dist/http/${each.key}.zip"
   source_code_hash = filebase64sha256("${path.module}/../apps/api/dist/http/${each.key}.zip")
   runtime          = "nodejs24.x"
@@ -76,7 +94,9 @@ resource "aws_lambda_function" "http" {
   timeout          = 10
 
   environment {
-    variables = {
+    variables = each.key == "health" ? {
+      LOG_LEVEL = "info"
+      } : {
       TABLE_NAME       = aws_dynamodb_table.main.name
       AUTH0_ISSUER_URL = var.auth0_issuer_url
       AUTH0_AUDIENCE   = var.auth0_audience
@@ -86,6 +106,7 @@ resource "aws_lambda_function" "http" {
 
   depends_on = [
     aws_cloudwatch_log_group.http,
+    aws_iam_role_policy.health_logs,
     aws_iam_role_policy.lambda_logs,
     aws_iam_role_policy.lambda_dynamodb,
   ]
