@@ -1,0 +1,15 @@
+# Copy to backend.hcl (gitignored) and set your pre-created S3 state bucket.
+bucket       = "replace-with-your-terraform-state-bucket"
+key          = "sangam/prod/terraform.tfstate"
+region       = "ap-south-1"
+encrypt      = true
+use_lockfile = true
+
+# For Floci local testing, uncomment the lines below:
+# use_path_style              = true
+# skip_credentials_validation = true
+# skip_metadata_api_check     = true
+# skip_requesting_account_id  = true
+# endpoints = {
+#   s3 = "http://localhost:4566"
+# }
