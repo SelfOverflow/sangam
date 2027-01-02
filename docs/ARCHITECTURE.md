@@ -69,12 +69,12 @@ Every service scales to zero when idle. Do not introduce idle-cost resources (NA
 | :--- | :--- | :--- | :--- |
 | **Channel Meta** | `CHAN#<channelId>` | `META` | `creatorId`, `title`, `hostOnly`, `permanentChat`, `videoId`, `state` (`PLAYING`/`PAUSED`), `positionSec`, `updatedAt`, `activeInviteHash` *(optional)* |
 | **Channel Member** | `CHAN#<channelId>` | `MEMBER#<userId>` | `role` (`HOST`/`MOD`/`VIEWER`), `joinedAtMs` |
-| **Queue Item** | `CHAN#<channelId>` | `QUEUE#<paddedPos>#<videoId>` | `position` (fractional number, e.g. `1000`, `1500`, `2000`), `videoId`, `title`, `addedBy` |
+| **Queue Item** | `CHAN#<channelId>` | `QUEUE#<videoId>` | `position` (fractional number, e.g. `1000`, `1500`, `2000`), `videoId`, `title`, `addedBy` |
 | **Active Socket** | `CHAN#<channelId>` | `CONN#<connectionId>` | `userId`, `role` (`HOST`/`MOD`/`VIEWER`), `expiresAt` (+24h safety cleanup) |
 | **Socket Lookup** | `CONN#<connectionId>` | `META` | `channelId`, `userId`, `role`, `expiresAt` *(+24h safety cleanup; used on `$disconnect`)* |
 | **Chat Message** | `CHAN#<channelId>` | `MSG#<timestampMs>#<msgId>` | `senderId`, `username`, `avatarUrl`, `text`, `expiresAt` *(+30 days if `permanentChat = false`; omitted if `true`)* |
 | **Invite Link** | `INVITE#<tokenHash>` | `META` | `channelId`, `isActive` (`true`/`false`), `expiresAt` |
-| **Rate Limit** | `RATE#<userId>` | `<action>` | `count`, `expiresAt` (+10s window) |
+| **Rate Limit** | `RATE#<userId>` | `<action>#<windowStart>` | `count`, `expiresAt` (+10s window) |
 
 ---
 
