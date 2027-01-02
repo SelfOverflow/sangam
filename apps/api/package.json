@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/http/health.ts --bundle --platform=node --target=node24 --format=cjs --outfile=dist/http/health.cjs",
+    "build": "node -e \"const fs=require('node:fs'); require('esbuild').buildSync({ entryPoints: fs.readdirSync('src/http').filter((f)=>/\\.ts$/.test(f)&&!/\\.test\\.ts$/.test(f)).map((f)=>'src/http/'+f), bundle: true, platform: 'node', target: 'node24', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: 'dist/http' });\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run"
