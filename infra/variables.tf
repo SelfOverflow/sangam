@@ -71,3 +71,36 @@ variable "local_endpoint_url" {
     error_message = "local_endpoint_url must start with http:// or https://."
   }
 }
+
+variable "auth0_issuer_url" {
+  description = "Auth0 tenant issuer URL (https://...)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^https://[^\\s]+$", var.auth0_issuer_url))
+    error_message = "auth0_issuer_url must start with https:// and contain no whitespace."
+  }
+}
+
+variable "auth0_audience" {
+  description = "Auth0 API audience identifier."
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.auth0_audience)) > 0
+    error_message = "auth0_audience must not be empty."
+  }
+}
+
+variable "extra_cors_origins" {
+  description = "Additional http:// or https:// origins allowed by HTTP API CORS."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for origin in var.extra_cors_origins : can(regex("^https?://[^\\s;]+$", origin))
+    ])
+    error_message = "Each CORS origin must start with http:// or https:// and contain no whitespace or semicolons."
+  }
+}

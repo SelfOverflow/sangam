@@ -114,7 +114,7 @@ Append `infra/.build/` (generated zip artifacts from `data.archive_file`).
 
 ### `infra/main.tf`
 
-- Add `hashicorp/archive` (`version = ">= 2.4, < 3.0"`) under `required_providers`.
+- Use only `hashicorp/aws` (`apps/api` emits `.zip` files directly during `npm run build`).
 - Add `apigatewayv2`, `iam`, `lambda`, and `logs` to the static `endpoints` block using `var.use_local_endpoint ? var.local_endpoint_url : null`.
 
 ### `infra/variables.tf`
@@ -138,8 +138,7 @@ Resources:
 - `aws_iam_role_policy.lambda_logs`: `logs:CreateLogStream` and `logs:PutLogEvents` scoped to the 5 log group ARNs (`:*`).
 - `aws_iam_role_policy.lambda_dynamodb`: `dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:Query`, `dynamodb:UpdateItem` scoped strictly to `aws_dynamodb_table.main.arn`.
 - `aws_cloudwatch_log_group.http` (`for_each`, `name = "/aws/lambda/${var.project_name}-${var.environment}-${each.key}"`, `retention_in_days = 7`).
-- `data.archive_file.http` (`for_each`, inline `source { content = file("${path.module}/../apps/api/dist/http/${each.key}.cjs"), filename = "index.js" }`, `output_path = "${path.module}/.build/${each.key}.zip"`).
-- `aws_lambda_function.http` (`for_each`, `runtime = "nodejs24.x"`, `architectures = ["arm64"]`, `handler = "index.handler"`, `memory_size = 256`, `timeout = 10`, env vars `TABLE_NAME`, `AUTH0_ISSUER_URL`, `AUTH0_AUDIENCE`, `LOG_LEVEL = "info"`).
+- `aws_lambda_function.http` (`for_each`, `filename = "${path.module}/../apps/api/dist/http/${each.key}.zip"`, `source_code_hash = filebase64sha256("${path.module}/../apps/api/dist/http/${each.key}.zip")`, `runtime = "nodejs24.x"`, `architectures = ["arm64"]`, `handler = "index.handler"`, `memory_size = 256`, `timeout = 10`, env vars `TABLE_NAME`, `AUTH0_ISSUER_URL`, `AUTH0_AUDIENCE`, `LOG_LEVEL = "info"`).
 - `aws_apigatewayv2_api.http` (`protocol_type = "HTTP"`, `cors_configuration` allowing `https://${aws_cloudfront_distribution.web.domain_name}` + `var.extra_cors_origins`, methods `GET`, `POST`, `DELETE`, `OPTIONS`, headers `authorization`, `content-type`).
 - `aws_apigatewayv2_stage.default` (`name = "$default"`, `auto_deploy = true`, `default_route_settings` `throttling_rate_limit = 20`, `throttling_burst_limit = 50`).
 - `aws_apigatewayv2_integration.http` (`AWS_PROXY`, `payload_format_version = "2.0"`), `aws_apigatewayv2_route.http`, and `aws_lambda_permission.http`.

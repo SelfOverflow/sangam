@@ -21,11 +21,15 @@ provider "aws" {
   skip_requesting_account_id  = var.use_local_endpoint
 
   endpoints {
-    budgets    = var.use_local_endpoint ? var.local_endpoint_url : null
-    cloudfront = var.use_local_endpoint ? var.local_endpoint_url : null
-    dynamodb   = var.use_local_endpoint ? var.local_endpoint_url : null
-    s3         = var.use_local_endpoint ? var.local_endpoint_url : null
-    sts        = var.use_local_endpoint ? var.local_endpoint_url : null
+    apigatewayv2 = var.use_local_endpoint ? var.local_endpoint_url : null
+    budgets      = var.use_local_endpoint ? var.local_endpoint_url : null
+    cloudfront   = var.use_local_endpoint ? var.local_endpoint_url : null
+    dynamodb     = var.use_local_endpoint ? var.local_endpoint_url : null
+    iam          = var.use_local_endpoint ? var.local_endpoint_url : null
+    lambda       = var.use_local_endpoint ? var.local_endpoint_url : null
+    logs         = var.use_local_endpoint ? var.local_endpoint_url : null
+    s3           = var.use_local_endpoint ? var.local_endpoint_url : null
+    sts          = var.use_local_endpoint ? var.local_endpoint_url : null
   }
 
   default_tags {
