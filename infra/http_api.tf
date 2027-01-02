@@ -140,5 +140,5 @@ resource "aws_lambda_permission" "http" {
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.http[each.key].function_name
   principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_apigatewayv2_api.http.execution_arn}/*/*"
+  source_arn    = "${aws_apigatewayv2_api.http.execution_arn}/*/${replace(each.value, " ", "")}"
 }

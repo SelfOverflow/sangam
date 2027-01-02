@@ -77,8 +77,8 @@ variable "auth0_issuer_url" {
   type        = string
 
   validation {
-    condition     = can(regex("^https://[^\\s]+$", var.auth0_issuer_url))
-    error_message = "auth0_issuer_url must start with https:// and contain no whitespace."
+    condition     = can(regex("^https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$", var.auth0_issuer_url))
+    error_message = "auth0_issuer_url must be a valid https:// URL without userinfo, query, or fragment."
   }
 }
 
@@ -93,14 +93,14 @@ variable "auth0_audience" {
 }
 
 variable "extra_cors_origins" {
-  description = "Additional http:// or https:// origins allowed by HTTP API CORS."
+  description = "Additional https:// origins (or http://localhost for dev) allowed by HTTP API CORS."
   type        = list(string)
   default     = []
 
   validation {
     condition = alltrue([
-      for origin in var.extra_cors_origins : can(regex("^https?://[^\\s;]+$", origin))
+      for origin in var.extra_cors_origins : can(regex("^(https://[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?|http://(localhost|127\\.0\\.0\\.1)(:[0-9]{1,5})?)$", origin))
     ])
-    error_message = "Each CORS origin must start with http:// or https:// and contain no whitespace or semicolons."
+    error_message = "Each CORS origin must be an exact https:// origin (or http://localhost) without userinfo, path, query, or wildcard."
   }
 }

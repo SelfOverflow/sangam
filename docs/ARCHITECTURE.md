@@ -68,6 +68,7 @@ Every service scales to zero when idle. Do not introduce idle-cost resources (NA
 | Entity | `PK` | `SK` | Key Attributes |
 | :--- | :--- | :--- | :--- |
 | **Channel Meta** | `CHAN#<channelId>` | `META` | `creatorId`, `title`, `hostOnly`, `permanentChat`, `videoId`, `state` (`PLAYING`/`PAUSED`), `positionSec`, `updatedAt` |
+| **Channel Member** | `CHAN#<channelId>` | `MEMBER#<userId>` | `role` (`HOST`/`MOD`/`VIEWER`), `joinedAtMs` |
 | **Queue Item** | `CHAN#<channelId>` | `QUEUE#<paddedPos>#<videoId>` | `position` (fractional number, e.g. `1000`, `1500`, `2000`), `videoId`, `title`, `addedBy` |
 | **Active Socket** | `CHAN#<channelId>` | `CONN#<connectionId>` | `userId`, `role` (`HOST`/`MOD`/`VIEWER`), `expiresAt` (+24h safety cleanup) |
 | **Socket Lookup** | `CONN#<connectionId>` | `META` | `channelId`, `userId`, `role` *(used on `$disconnect`)* |
@@ -81,7 +82,7 @@ Every service scales to zero when idle. Do not introduce idle-cost resources (NA
 
 ### HTTP API Routes
 * `POST /channels` — Creates a channel with `hostOnly` and `permanentChat` flags. Assigns creator as `HOST`.
-* `GET /channels/:id/state` — Returns channel metadata, queue, and server-computed `currentPosition` for late joiners.
+* `GET /channels/:id/state` — Returns channel metadata, queue, and server-computed `currentPosition` for late joiners (creator or `MEMBER#<userId>` only; returns `404` otherwise).
 * `POST /channels/:id/invites` — Generates a cryptographically random invite token; stores only its SHA-256 hash (`HOST` only).
 * `DELETE /invites/:hash` — Marks `isActive = false` (`HOST` only).
 

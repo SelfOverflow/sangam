@@ -8,15 +8,31 @@ import type {
 import { verifyRequestAuth } from "../auth";
 import { ddb, handleError, jsonResponse, TABLE_NAME } from "../db";
 
+const MAX_BODY_BYTES = 4096;
+
 export async function handler(
   event: APIGatewayProxyEventV2,
 ): Promise<APIGatewayProxyStructuredResultV2> {
   try {
     const { userId } = await verifyRequestAuth(event);
 
+    const raw = event.body ?? "";
+    const maxRawBytes = event.isBase64Encoded
+      ? Math.ceil((MAX_BODY_BYTES * 4) / 3) + 4
+      : MAX_BODY_BYTES;
+    if (Buffer.byteLength(raw, "utf8") > maxRawBytes) {
+      return jsonResponse(413, { error: "Payload Too Large" });
+    }
+    const bodyText = event.isBase64Encoded
+      ? Buffer.from(raw, "base64").toString("utf8")
+      : raw;
+    if (Buffer.byteLength(bodyText, "utf8") > MAX_BODY_BYTES) {
+      return jsonResponse(413, { error: "Payload Too Large" });
+    }
+
     let rawBody: unknown;
     try {
-      rawBody = JSON.parse(event.body ?? "");
+      rawBody = JSON.parse(bodyText);
     } catch {
       return jsonResponse(400, { error: "Bad Request" });
     }

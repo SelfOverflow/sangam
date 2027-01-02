@@ -32,7 +32,23 @@ function getDefaultVerifier(): JwtVerifierFn {
     throw new AuthConfigError("AUTH0_ISSUER_URL and AUTH0_AUDIENCE required");
   }
 
-  const key = `${issuer}|${audience}`;
+  let parsedIssuer: URL;
+  try {
+    parsedIssuer = new URL(issuer);
+  } catch {
+    throw new AuthConfigError("AUTH0_ISSUER_URL must be a valid https URL");
+  }
+  if (
+    parsedIssuer.protocol !== "https:" ||
+    parsedIssuer.username ||
+    parsedIssuer.password ||
+    parsedIssuer.search ||
+    parsedIssuer.hash
+  ) {
+    throw new AuthConfigError("AUTH0_ISSUER_URL must be a valid https URL");
+  }
+
+  const key = JSON.stringify([issuer, audience]);
   if (cachedVerifier && cachedVerifierKey === key) return cachedVerifier;
 
   const jwksUri = `${issuer.replace(/\/+$/, "")}/.well-known/jwks.json`;
@@ -56,13 +72,15 @@ export function extractBearerToken(
   headers?: Record<string, string | undefined>,
 ): string | null {
   if (!headers) return null;
-  const entry = Object.entries(headers).find(
+  const matches = Object.entries(headers).filter(
     ([key]) => key.toLowerCase() === "authorization",
   );
-  const value = entry?.[1];
-  if (!value) return null;
+  if (matches.length !== 1) return null;
 
-  const match = /^bearer\s+(\S+)$/i.exec(value.trim());
+  const value = matches[0]?.[1];
+  if (typeof value !== "string" || !value) return null;
+
+  const match = /^bearer ([!-~]+)$/i.exec(value.trim());
   return match?.[1] ?? null;
 }
 
@@ -82,7 +100,7 @@ export async function verifyRequestAuth(
     throw new AuthError();
   }
 
-  if (typeof payload.sub !== "string" || payload.sub.length === 0) {
+  if (typeof payload.sub !== "string" || payload.sub.trim().length === 0) {
     throw new AuthError();
   }
 

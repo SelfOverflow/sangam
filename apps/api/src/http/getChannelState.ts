@@ -14,7 +14,7 @@ import { verifyRequestAuth } from "../auth";
 import { ddb, handleError, jsonResponse, TABLE_NAME } from "../db";
 
 function toChannelMeta(item: Record<string, unknown>) {
-  return ChannelMetaSchema.parse({
+  const channel = ChannelMetaSchema.parse({
     channelId: item.channelId,
     creatorId: item.creatorId,
     title: item.title,
@@ -25,6 +25,10 @@ function toChannelMeta(item: Record<string, unknown>) {
     positionSec: item.positionSec,
     updatedAtMs: item.updatedAtMs,
   });
+  if (channel.state === "PLAYING" && channel.videoId === null) {
+    throw new Error("Invalid channel state");
+  }
+  return channel;
 }
 
 function toQueueItem(item: Record<string, unknown>) {
@@ -40,7 +44,7 @@ export async function handler(
   event: APIGatewayProxyEventV2,
 ): Promise<APIGatewayProxyStructuredResultV2> {
   try {
-    await verifyRequestAuth(event);
+    const { userId } = await verifyRequestAuth(event);
 
     const idParsed = IdSchema.safeParse(event.pathParameters?.id);
     if (!idParsed.success) {
@@ -58,19 +62,38 @@ export async function handler(
       return jsonResponse(404, { error: "Not Found" });
     }
 
-    const channel = toChannelMeta(metaResult.Item);
-    const queueResult = await ddb.send(
-      new QueryCommand({
-        TableName: TABLE_NAME,
-        KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
-        ExpressionAttributeValues: {
-          ":pk": pk,
-          ":prefix": "QUEUE#",
-        },
-      }),
-    );
+    if (metaResult.Item.creatorId !== userId) {
+      const memberResult = await ddb.send(
+        new GetCommand({
+          TableName: TABLE_NAME,
+          Key: { PK: pk, SK: `MEMBER#${userId}` },
+        }),
+      );
+      if (!memberResult.Item) {
+        return jsonResponse(404, { error: "Not Found" });
+      }
+    }
 
-    const queue = (queueResult.Items ?? [])
+    const channel = toChannelMeta(metaResult.Item);
+    const items: Record<string, unknown>[] = [];
+    let lastKey: Record<string, unknown> | undefined;
+    do {
+      const queueResult = await ddb.send(
+        new QueryCommand({
+          TableName: TABLE_NAME,
+          KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+          ExpressionAttributeValues: {
+            ":pk": pk,
+            ":prefix": "QUEUE#",
+          },
+          ExclusiveStartKey: lastKey,
+        }),
+      );
+      if (queueResult.Items) items.push(...queueResult.Items);
+      lastKey = queueResult.LastEvaluatedKey;
+    } while (lastKey);
+
+    const queue = items
       .map(toQueueItem)
       .sort((a, b) => a.position - b.position);
 

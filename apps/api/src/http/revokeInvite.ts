@@ -1,5 +1,5 @@
 import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { InviteParamsSchema } from "@sangam/shared";
+import { IdSchema, InviteParamsSchema } from "@sangam/shared";
 import type {
   APIGatewayProxyEventV2,
   APIGatewayProxyStructuredResultV2,
@@ -25,10 +25,11 @@ export async function handler(
     const inviteResult = await ddb.send(
       new GetCommand({ TableName: TABLE_NAME, Key: inviteKey }),
     );
-    const channelId = inviteResult.Item?.channelId;
-    if (typeof channelId !== "string" || channelId.length === 0) {
+    const channelIdParsed = IdSchema.safeParse(inviteResult.Item?.channelId);
+    if (!channelIdParsed.success) {
       return jsonResponse(404, { error: "Not Found" });
     }
+    const channelId = channelIdParsed.data;
 
     const channelResult = await ddb.send(
       new GetCommand({
@@ -43,14 +44,29 @@ export async function handler(
       return jsonResponse(403, { error: "Forbidden" });
     }
 
-    await ddb.send(
-      new UpdateCommand({
-        TableName: TABLE_NAME,
-        Key: inviteKey,
-        UpdateExpression: "SET isActive = :inactive",
-        ExpressionAttributeValues: { ":inactive": false },
-      }),
-    );
+    try {
+      await ddb.send(
+        new UpdateCommand({
+          TableName: TABLE_NAME,
+          Key: inviteKey,
+          UpdateExpression: "SET isActive = :inactive",
+          ConditionExpression:
+            "attribute_exists(PK) AND channelId = :channelId",
+          ExpressionAttributeValues: {
+            ":inactive": false,
+            ":channelId": channelId,
+          },
+        }),
+      );
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        err.name === "ConditionalCheckFailedException"
+      ) {
+        return jsonResponse(404, { error: "Not Found" });
+      }
+      throw err;
+    }
 
     return jsonResponse(200, { revoked: true });
   } catch (err) {
