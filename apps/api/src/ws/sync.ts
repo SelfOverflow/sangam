@@ -117,51 +117,77 @@ export async function handler(
     switch (msg.action) {
       case "PLAY": {
         if (channel.videoId === null) return reject(400, "Bad Request");
-        await ddb.send(
-          new UpdateCommand({
-            TableName: TABLE_NAME,
-            Key: channelKey,
-            UpdateExpression:
-              "SET #state = :state, positionSec = :pos, updatedAtMs = :now",
-            ExpressionAttributeNames: { "#state": "state" },
-            ExpressionAttributeValues: {
-              ":state": "PLAYING",
-              ":pos": msg.positionSec,
-              ":now": nowMs,
-            },
-          }),
-        );
+        try {
+          await ddb.send(
+            new UpdateCommand({
+              TableName: TABLE_NAME,
+              Key: channelKey,
+              UpdateExpression:
+                "SET #state = :state, positionSec = :pos, updatedAtMs = :now",
+              ConditionExpression:
+                "attribute_exists(PK) AND attribute_type(videoId, :strType)",
+              ExpressionAttributeNames: { "#state": "state" },
+              ExpressionAttributeValues: {
+                ":state": "PLAYING",
+                ":pos": msg.positionSec,
+                ":now": nowMs,
+                ":strType": "S",
+              },
+            }),
+          );
+        } catch (err) {
+          if (isConditionalFailure(err)) return reject(409, "Conflict");
+          throw err;
+        }
         break;
       }
       case "PAUSE": {
-        await ddb.send(
-          new UpdateCommand({
-            TableName: TABLE_NAME,
-            Key: channelKey,
-            UpdateExpression:
-              "SET #state = :state, positionSec = :pos, updatedAtMs = :now",
-            ExpressionAttributeNames: { "#state": "state" },
-            ExpressionAttributeValues: {
-              ":state": "PAUSED",
-              ":pos": msg.positionSec,
-              ":now": nowMs,
-            },
-          }),
-        );
+        if (channel.videoId === null) return reject(400, "Bad Request");
+        try {
+          await ddb.send(
+            new UpdateCommand({
+              TableName: TABLE_NAME,
+              Key: channelKey,
+              UpdateExpression:
+                "SET #state = :state, positionSec = :pos, updatedAtMs = :now",
+              ConditionExpression:
+                "attribute_exists(PK) AND attribute_type(videoId, :strType)",
+              ExpressionAttributeNames: { "#state": "state" },
+              ExpressionAttributeValues: {
+                ":state": "PAUSED",
+                ":pos": msg.positionSec,
+                ":now": nowMs,
+                ":strType": "S",
+              },
+            }),
+          );
+        } catch (err) {
+          if (isConditionalFailure(err)) return reject(409, "Conflict");
+          throw err;
+        }
         break;
       }
       case "SEEK": {
-        await ddb.send(
-          new UpdateCommand({
-            TableName: TABLE_NAME,
-            Key: channelKey,
-            UpdateExpression: "SET positionSec = :pos, updatedAtMs = :now",
-            ExpressionAttributeValues: {
-              ":pos": msg.seekSec,
-              ":now": nowMs,
-            },
-          }),
-        );
+        if (channel.videoId === null) return reject(400, "Bad Request");
+        try {
+          await ddb.send(
+            new UpdateCommand({
+              TableName: TABLE_NAME,
+              Key: channelKey,
+              UpdateExpression: "SET positionSec = :pos, updatedAtMs = :now",
+              ConditionExpression:
+                "attribute_exists(PK) AND attribute_type(videoId, :strType)",
+              ExpressionAttributeValues: {
+                ":pos": msg.seekSec,
+                ":now": nowMs,
+                ":strType": "S",
+              },
+            }),
+          );
+        } catch (err) {
+          if (isConditionalFailure(err)) return reject(409, "Conflict");
+          throw err;
+        }
         break;
       }
       case "QUEUE_ADD": {
@@ -212,6 +238,12 @@ export async function handler(
         break;
       }
       case "QUEUE_REORDER": {
+        if (
+          msg.prevPosition === msg.fromPosition ||
+          msg.nextPosition === msg.fromPosition
+        ) {
+          return reject(400, "Bad Request");
+        }
         try {
           computedPosition = computeQueuePosition(
             msg.prevPosition,

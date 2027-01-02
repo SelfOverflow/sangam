@@ -169,10 +169,16 @@ describe("loadWsSession", () => {
       await loadWsSession({ requestContext: { connectionId: "c1=" } }),
     ).toMatchObject({ ok: false, statusCode: 401 });
 
+    const validExpiry = Math.floor(Date.now() / 1000) + 3600;
     ddbMock
       .on(GetCommand, { Key: { PK: "CONN#c1=", SK: "META" } })
       .resolves({
-        Item: { channelId: "ch-1", userId: "u-1", role: "VIEWER" },
+        Item: {
+          channelId: "ch-1",
+          userId: "u-1",
+          role: "VIEWER",
+          expiresAt: validExpiry,
+        },
       })
       .on(GetCommand, { Key: { PK: "CHAN#ch-1", SK: "META" } })
       .resolves({ Item: undefined });
@@ -181,7 +187,12 @@ describe("loadWsSession", () => {
     ).toMatchObject({ ok: false, statusCode: 404 });
 
     ddbMock.on(GetCommand, { Key: { PK: "CONN#c1=", SK: "META" } }).resolves({
-      Item: { channelId: "ch-1", userId: "u-1", role: "SUPERADMIN" },
+      Item: {
+        channelId: "ch-1",
+        userId: "u-1",
+        role: "SUPERADMIN",
+        expiresAt: validExpiry,
+      },
     });
     expect(
       await loadWsSession({ requestContext: { connectionId: "c1=" } }),

@@ -50,11 +50,32 @@ export type WsSessionResult =
 export type WsBodyResult =
   { ok: true; data: unknown } | { ok: false; statusCode: 400 };
 
+const HOST_PATTERN =
+  /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
+const STAGE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
 export function getManagementEndpoint(ctx?: WsMessageContext): string {
   const override = process.env.WS_MANAGEMENT_ENDPOINT?.trim();
-  if (override) return override;
-  if (!ctx?.domainName || !ctx?.stage) {
-    throw new Error("Missing WebSocket management endpoint");
+  if (override) {
+    const parsed = new URL(override);
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      throw new Error("Invalid WS_MANAGEMENT_ENDPOINT");
+    }
+    return override;
+  }
+  if (
+    !ctx?.domainName ||
+    !ctx?.stage ||
+    !HOST_PATTERN.test(ctx.domainName) ||
+    !STAGE_PATTERN.test(ctx.stage)
+  ) {
+    throw new Error("Missing or invalid WebSocket management endpoint");
   }
   return `https://${ctx.domainName}/${ctx.stage}`;
 }
@@ -164,7 +185,8 @@ export async function broadcastToChannel(
     for (const item of result.Items ?? []) {
       const sk = item.SK;
       if (typeof sk === "string" && sk.startsWith("CONN#")) {
-        connectionIds.push(sk.slice("CONN#".length));
+        const id = sk.slice("CONN#".length);
+        if (CONNECTION_ID_PATTERN.test(id)) connectionIds.push(id);
       }
     }
     lastKey = result.LastEvaluatedKey;
@@ -270,6 +292,13 @@ export async function loadWsSession(
   if (!connResult.Item) {
     return { ok: false, statusCode: 401, error: "Unauthorized" };
   }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    !Number.isSafeInteger(connResult.Item.expiresAt) ||
+    (connResult.Item.expiresAt as number) <= nowSec
+  ) {
+    return { ok: false, statusCode: 401, error: "Unauthorized" };
+  }
 
   const channelIdParsed = IdSchema.safeParse(connResult.Item.channelId);
   const userIdParsed = IdSchema.safeParse(connResult.Item.userId);
@@ -305,7 +334,9 @@ export async function loadWsSession(
   });
   if (
     !channelParsed.success ||
-    channelParsed.data.channelId !== channelIdParsed.data
+    channelParsed.data.channelId !== channelIdParsed.data ||
+    (channelParsed.data.state === "PLAYING" &&
+      channelParsed.data.videoId === null)
   ) {
     return { ok: false, statusCode: 500, error: "Internal Server Error" };
   }

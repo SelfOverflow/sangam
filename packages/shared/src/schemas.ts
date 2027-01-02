@@ -22,9 +22,35 @@ export const HttpsUrlSchema = z
     }
   }, "Expected https URL without credentials");
 
-export const TitleSchema = z.string().max(120).trim().min(1);
+function hasUnsafeTextChars(value: string): boolean {
+  if (hasControlChars(value)) return true;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2066 && code <= 0x2069) ||
+      code === 0xfeff
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export const TitleSchema = z
+  .string()
+  .max(120)
+  .trim()
+  .min(1)
+  .refine((v) => !hasUnsafeTextChars(v), "Invalid characters");
 export const UsernameSchema = z.string().max(40).trim().min(1);
-export const ChatTextSchema = z.string().max(500).trim().min(1);
+export const ChatTextSchema = z
+  .string()
+  .max(500)
+  .trim()
+  .min(1)
+  .refine((v) => !hasUnsafeTextChars(v), "Invalid characters");
 export const IdSchema = z
   .string()
   .max(128)

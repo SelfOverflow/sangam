@@ -1,4 +1,5 @@
 import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { IdSchema } from "@sangam/shared";
 import { ddb, TABLE_NAME } from "./db";
 
 export type RateLimitScope = "chat" | "sync";
@@ -16,6 +17,12 @@ export async function checkRateLimit(
   scope: RateLimitScope,
   nowSec = Math.floor(Date.now() / 1000),
 ): Promise<boolean> {
+  if (!IdSchema.safeParse(userId).success) {
+    throw new RangeError("Invalid userId");
+  }
+  if (!Number.isSafeInteger(nowSec) || nowSec < 0) {
+    throw new RangeError("Invalid nowSec");
+  }
   const { limit, windowSec } = RATE_LIMITS[scope];
   const windowStart = Math.floor(nowSec / windowSec) * windowSec;
   const expiresAt = windowStart + windowSec;

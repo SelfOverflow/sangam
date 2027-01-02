@@ -123,7 +123,12 @@ describe("ws sync handler", () => {
     expect(
       ddbMock.commandCalls(UpdateCommand)[0]?.args[0].input
         .ExpressionAttributeValues,
-    ).toEqual({ ":state": "PLAYING", ":pos": 33, ":now": 50_000 });
+    ).toEqual({
+      ":state": "PLAYING",
+      ":pos": 33,
+      ":now": 50_000,
+      ":strType": "S",
+    });
   });
 
   it("QUEUE_ADD writes QUEUE#<videoId> with fractional position and returns 409 on duplicate", async () => {
