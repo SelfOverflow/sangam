@@ -11,41 +11,46 @@ const repoRoot = path.resolve(
   "..",
 );
 const apiDir = path.join(repoRoot, "apps", "api");
-const httpSrcDir = path.join(apiDir, "src", "http");
-const httpDistDir = path.join(apiDir, "dist", "http");
+const handlerGroups = ["http", "ws"];
 
 const requireFromApi = createRequire(path.join(apiDir, "package.json"));
 const esbuild = requireFromApi("esbuild");
 
-const entries = fs
-  .readdirSync(httpSrcDir)
-  .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-  .sort();
+for (const group of handlerGroups) {
+  const srcDir = path.join(apiDir, "src", group);
+  if (!fs.existsSync(srcDir)) continue;
 
-if (entries.length === 0) {
-  throw new Error(`No Lambda handler files found in ${httpSrcDir}`);
-}
+  const distDir = path.join(apiDir, "dist", group);
+  const entries = fs
+    .readdirSync(srcDir)
+    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+    .sort();
 
-for (const file of entries) {
-  const name = file.slice(0, -3);
-  const outDir = path.join(httpDistDir, name);
-  const outFile = path.join(outDir, "index.js");
-  const zipFile = path.join(httpDistDir, `${name}.zip`);
+  if (entries.length === 0) {
+    throw new Error(`No Lambda handler files found in ${srcDir}`);
+  }
 
-  fs.mkdirSync(outDir, { recursive: true });
-  esbuild.buildSync({
-    entryPoints: [path.join(httpSrcDir, file)],
-    bundle: true,
-    platform: "node",
-    target: "node24",
-    format: "cjs",
-    outfile: outFile,
-  });
+  for (const file of entries) {
+    const name = file.slice(0, -3);
+    const outDir = path.join(distDir, name);
+    const outFile = path.join(outDir, "index.js");
+    const zipFile = path.join(distDir, `${name}.zip`);
 
-  // Pin mtime to ZIP epoch so unchanged handlers keep deterministic hashes in CI.
-  fs.utimesSync(outFile, ZIP_EPOCH, ZIP_EPOCH);
-  fs.rmSync(zipFile, { force: true });
-  execFileSync("zip", ["-j", "-q", "-X", zipFile, outFile], {
-    env: { ...process.env, TZ: "UTC" },
-  });
+    fs.mkdirSync(outDir, { recursive: true });
+    esbuild.buildSync({
+      entryPoints: [path.join(srcDir, file)],
+      bundle: true,
+      platform: "node",
+      target: "node24",
+      format: "cjs",
+      outfile: outFile,
+    });
+
+    // Pin mtime to ZIP epoch so unchanged handlers keep deterministic hashes in CI.
+    fs.utimesSync(outFile, ZIP_EPOCH, ZIP_EPOCH);
+    fs.rmSync(zipFile, { force: true });
+    execFileSync("zip", ["-j", "-q", "-X", zipFile, outFile], {
+      env: { ...process.env, TZ: "UTC" },
+    });
+  }
 }
